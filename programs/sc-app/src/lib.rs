@@ -4,6 +4,7 @@ pub mod error;
 pub mod products;
 pub mod state;
 pub mod event;
+pub mod contract;
 
 pub use event::*;
 pub use constants::*;
@@ -11,6 +12,7 @@ pub use actors::*;
 pub use error::*;
 pub use products::*;
 pub use state::*;
+pub use contract::*;
 
 use anchor_lang::prelude::*;
 
@@ -52,5 +54,32 @@ pub mod sc_app {
 
     pub fn revoke_product_approval(ctx: Context<RevokeProductApproval>) -> Result<()> {
         process_revoke_product_approval(ctx)
+    }
+
+    pub fn transfer_product(ctx: Context<TransferProduct>) -> Result<()> {
+        process_transfer_product(ctx)
+    }
+
+    pub fn propose_contract(ctx: Context<ProposeContract>, amount: u64) -> Result<()> {
+        process_propose_contract(ctx, amount)
+    }
+
+    pub fn accept_contract(ctx: Context<AcceptContract>) -> Result<()> {
+        process_accept_contract(ctx)
+    }
+
+    pub fn transfer_product_within_organization(
+        ctx: Context<TransferProductWithinOrganization>,
+        address: Pubkey
+    ) -> Result<()> {
+        process_transfer_product_within_organization(ctx, address)
+    }
+
+    pub fn deposit_to_vault(ctx: Context<DepositToVault>, amount: u64) -> Result<()> {
+        process_deposit_to_vault(ctx, amount)
+    }
+
+    pub fn withdraw_from_vault(ctx: Context<WithdrawFromVault>, amount: u64) -> Result<()> {
+        process_withdraw_from_vault(ctx, amount)
     }
 }

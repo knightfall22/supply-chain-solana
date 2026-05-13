@@ -5,6 +5,27 @@ pub enum AccountType {
     Organization,
     VerificationAuthority,
     Logistics,
+    //Generic term for end users
+    Retailer,
+}
+
+#[derive(InitSpace, Clone, AnchorDeserialize, AnchorSerialize, Debug, PartialEq)]
+pub enum ContractStatus {
+    Pending,
+    Accepted,
+    Rejected,
+    Completed,
+}
+
+#[account]
+#[derive(InitSpace, Debug)]
+pub struct EscrowContract {
+    pub product: Pubkey,
+    pub proposer: Pubkey,
+    pub logistics: Pubkey,
+    pub amount: u64,
+    pub status: ContractStatus,
+    pub bump: u8,
 }
 
 #[account]
@@ -42,18 +63,27 @@ pub enum AuthorizationStatus {
     Revoked,
 }
 
+#[derive(InitSpace, Clone, AnchorDeserialize, AnchorSerialize, Debug, PartialEq)]
+pub enum ProductState {
+    Created,
+    InTransit,
+    Delivered,
+}
+
 #[account]
 #[derive(InitSpace, Debug)]
 pub struct Product {
     #[max_len(20)]
     pub name: String,
     pub product_id: [u8; 16],
+    pub state: ProductState,
     pub authoriation_status: AuthorizationStatus,
     pub authority: Pubkey,
-    pub organization: Pubkey,
+    pub creator: Pubkey,
+    pub owning_actor: Pubkey,
+    pub custodian: Pubkey,
     pub prduct_metadata: Pubkey,
     pub authorization_metadata: Pubkey,
     pub collection: Pubkey,
-    //Todo: add transferance logic
     pub bump: u8,
 }

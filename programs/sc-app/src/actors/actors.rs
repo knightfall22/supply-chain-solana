@@ -26,6 +26,15 @@ pub struct RegisterActor<'info> {
     )]
     pub sc_user: Account<'info, SCAUser>,
 
+    /// CHECK: The deterministic vault PDA holding native SOL for this organization.
+    /// It is derived from the sc_actor's pubkey.
+    #[account(
+        mut,
+        seeds = [SCA_VAULT_ACCOUNT.as_bytes(), sc_actor.key().as_ref()],
+        bump
+    )]
+    pub sc_vault: SystemAccount<'info>,
+
     pub system_program: Program<'info, System>,
 }
 

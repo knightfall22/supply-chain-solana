@@ -16,4 +16,16 @@ pub enum CustomError {
 
     #[msg("Product already revoked")]
     ProductAlreadyRevoked,
+
+    #[msg("Cannot transfer product that is not approved")]
+    ProductTransferNotApproved,
+
+    #[msg("Product is already delivered")]
+    ProductDelivered,
+
+    #[msg("Contract is not pending")]
+    ContractNotPending,
+
+    #[msg("Contract is not accepted")]
+    ContractNotAccepted,
 }

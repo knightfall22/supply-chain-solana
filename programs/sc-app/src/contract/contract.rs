@@ -47,11 +47,9 @@ pub fn process_propose_contract(ctx: Context<ProposeContract>, amount: u64) -> R
     let sc_actor_key = ctx.accounts.sc_actor.key();
     let vault_bump = ctx.bumps.proposer_vault;
 
-    // 1. Create the signature seeds for the Vault PDA to authorize the transfer
     let seeds = &[SCA_VAULT_ACCOUNT.as_bytes(), sc_actor_key.as_ref(), &[vault_bump]];
     let signer = &[&seeds[..]];
 
-    // 2. Transfer SOL from Proposer's VAULT to the Escrow PDA
     let cpi_context = CpiContext::new_with_signer(
         ctx.accounts.system_program.to_account_info(),
         Transfer {
@@ -62,7 +60,6 @@ pub fn process_propose_contract(ctx: Context<ProposeContract>, amount: u64) -> R
     );
     transfer(cpi_context, amount)?;
 
-    // 3. Initialize Contract State
     let contract = &mut ctx.accounts.escrow_contract;
     contract.product = ctx.accounts.product.key();
     contract.proposer = ctx.accounts.sc_actor.key();

@@ -381,7 +381,7 @@ pub struct TransferProductWithinOrganization<'info> {
     #[account(
         mut,
         seeds = [SCA_USER_ACCOUNT.as_bytes(), authority.key().as_ref(), sc_actor.key().as_ref()],
-        bump = sc_user.bump // Removed Admin constraint here to handle it in logic
+        bump = sc_user.bump 
     )]
     pub sc_user: Account<'info, SCAUser>,
 

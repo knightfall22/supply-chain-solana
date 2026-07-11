@@ -47,12 +47,18 @@ describe("sc-app", () => {
       .registerActor("organization 1", {
         organization: {},
       })
-      .rpc();
+      .rpc({
+        commitment: "confirmed",
+      });
 
     const created_actor = await program.account.scActor.fetch(created_org);
     const created_user_actor = await program.account.scaUser.fetch(
       created_user,
     );
+
+    const metrics = await getTxMetrics(tx, provider.connection);
+    console.log(`Create Actor Cost: ${metrics.totalCost} lamports`);
+    console.log(`Create Actor Compute Units Used: ${metrics.computeUnits}`);
 
     assert.equal(created_actor.name, "organization 1");
     assert.deepStrictEqual(created_actor.accountType, {
@@ -92,7 +98,10 @@ describe("sc-app", () => {
         .accounts({
           scActor: created_org,
         })
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       const finalBalance = await provider.connection.getBalance(vaultPda);
 
@@ -101,6 +110,10 @@ describe("sc-app", () => {
         depositAmount.toNumber(),
         "The vault balance should have increased by exactly the deposit amount.",
       );
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Deposit Cost: ${metrics.fee} lamports`);
+      console.log(`Deposit Compute Units Used: ${metrics.computeUnits}`);
     });
 
     it("Withdraw from Vault", async () => {
@@ -119,7 +132,10 @@ describe("sc-app", () => {
         .accounts({
           scActor: created_org,
         })
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       const finalVaultBalance = await provider.connection.getBalance(vaultPda);
 
@@ -128,7 +144,51 @@ describe("sc-app", () => {
         withdrawAmount.toNumber(),
         "Vault balance should decrease by the withdrawn amount",
       );
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Withdraw Cost: ${metrics.fee} lamports`);
+      console.log(`Withdraw Compute Units Used: ${metrics.computeUnits}`);
     });
+  });
+
+  it("Create product", async () => {
+    let asset = Keypair.generate();
+    let collection = Keypair.generate();
+
+    try {
+      const tx = await program.methods
+        .createProduct("product 1", productId, "https://example.com")
+        .accounts({
+          scActor: created_org,
+          asset: asset.publicKey,
+          collection: collection.publicKey,
+        })
+        .signers([asset, collection, wallet.payer])
+        .rpc({
+          commitment: "confirmed",
+        });
+
+      const created_product_account = await program.account.product.fetch(
+        created_product,
+      );
+
+      assert.equal(created_product_account.name, "product 1");
+      assert.equal(
+        created_product_account.authority.toBase58(),
+        wallet.publicKey.toBase58(),
+      );
+      assert.equal(
+        created_product_account.prductMetadata.toBase58(),
+        asset.publicKey.toBase58(),
+      );
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Create Product Cost: ${metrics.totalCost} lamports`);
+      console.log(`Create Product Compute Units Used: ${metrics.computeUnits}`);
+    } catch (error) {
+      assert.equal(error, null);
+      console.log(error);
+    }
   });
 
   describe("Register user", () => {
@@ -160,7 +220,10 @@ describe("sc-app", () => {
         .accounts({
           scActor: created_org,
         })
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       const created_user_actor = await program.account.scaUser.fetch(
         created_user,
@@ -173,6 +236,10 @@ describe("sc-app", () => {
       assert.deepStrictEqual(created_user_actor.role, {
         participant: {},
       });
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Register User Cost: ${metrics.totalCost} lamports`);
+      console.log(`Register User Compute Units Used: ${metrics.computeUnits}`);
     });
 
     it("Fail to register user with organization", async () => {
@@ -203,39 +270,6 @@ describe("sc-app", () => {
     ],
     program.programId,
   );
-  it("Create product", async () => {
-    let asset = Keypair.generate();
-    let collection = Keypair.generate();
-
-    try {
-      const tx = await program.methods
-        .createProduct("product 1", productId, "https://example.com")
-        .accounts({
-          scActor: created_org,
-          asset: asset.publicKey,
-          collection: collection.publicKey,
-        })
-        .signers([asset, collection, wallet.payer])
-        .rpc();
-
-      const created_product_account = await program.account.product.fetch(
-        created_product,
-      );
-
-      assert.equal(created_product_account.name, "product 1");
-      assert.equal(
-        created_product_account.authority.toBase58(),
-        wallet.publicKey.toBase58(),
-      );
-      assert.equal(
-        created_product_account.prductMetadata.toBase58(),
-        asset.publicKey.toBase58(),
-      );
-    } catch (error) {
-      assert.equal(error, null);
-      console.log(error);
-    }
-  });
 
   const [created_va] = PublicKey.findProgramAddressSync(
     [Buffer.from(SCA_ACCOUNT), carol.publicKey.toBuffer()],
@@ -271,6 +305,10 @@ describe("sc-app", () => {
         })
         .signers([carol])
         .rpc();
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Register VA Cost: ${metrics.totalCost} lamports`);
+      console.log(`Register VA Compute Units Used: ${metrics.computeUnits}`);
     });
 
     it("Successfully registers the Verification Authority", async () => {
@@ -340,8 +378,11 @@ describe("sc-app", () => {
           product: created_product,
           authority: carol.publicKey,
         })
-        .signers([asset, carol])
-        .rpc();
+        .signers([carol, asset])
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       product = await program.account.product.fetch(created_product);
 
@@ -352,6 +393,12 @@ describe("sc-app", () => {
       assert.deepStrictEqual(product.authoriationStatus, {
         authorized: {},
       });
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Approve Product total cost: ${metrics.totalCost}`);
+      console.log(
+        `Approve Product Compute Units Used: ${metrics.computeUnits}`,
+      );
     });
 
     it("Revoke product approval", async () => {
@@ -367,7 +414,10 @@ describe("sc-app", () => {
           authority: carol.publicKey,
         })
         .signers([carol])
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       product = await program.account.product.fetch(created_product);
 
@@ -378,6 +428,10 @@ describe("sc-app", () => {
       assert.deepStrictEqual(product.authoriationStatus, {
         revoked: {},
       });
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Revoke Product Cost: ${metrics.totalCost} lamports`);
+      console.log(`Revoke Product Compute Units Used: ${metrics.computeUnits}`);
     });
   });
 
@@ -502,24 +556,37 @@ describe("sc-app", () => {
     });
 
     it("Organization proposes a contract to Logistics", async () => {
-      await program.methods
+      const tx = await program.methods
         .proposeContract(proposedAmount)
         .accounts({
           scActor: created_org,
           product: newProduct,
           logisticsActor: created_logistics,
         })
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       const contractData = await program.account.escrowContract.fetch(
         contractPda,
       );
       assert.deepEqual(contractData.status, { pending: {} });
       assert.equal(contractData.amount.toString(), proposedAmount.toString());
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(
+        `Contract proposal Cost: ${
+          metrics.totalCost! - Number(proposedAmount)
+        } lamports`,
+      );
+      console.log(
+        `Contract proposal Compute Units Used: ${metrics.computeUnits}`,
+      );
     });
 
     it("Logistics accepts the contract", async () => {
-      await program.methods
+      const tx = await program.methods
         .acceptContract()
         .accounts({
           authority: dave.publicKey,
@@ -527,16 +594,25 @@ describe("sc-app", () => {
           contract: contractPda,
         })
         .signers([dave])
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       const contractData = await program.account.escrowContract.fetch(
         contractPda,
       );
       assert.deepEqual(contractData.status, { accepted: {} });
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Contract acceptance Cost: ${metrics.totalCost} lamports`);
+      console.log(
+        `Contract acceptance Compute Units Used: ${metrics.computeUnits}`,
+      );
     });
 
     it("Transfer Product: Organization -> Logistics", async () => {
-      await program.methods
+      const tx = await program.methods
         .transferProduct()
         .accounts({
           authority: wallet.publicKey,
@@ -546,7 +622,10 @@ describe("sc-app", () => {
           logisticsVault: logisticsVaultPda, // Required by struct, but not mutated in this path
           retailerWallet: wallet.publicKey, // Dummy wallet for this path
         })
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       const productData = await program.account.product.fetch(newProduct);
 
@@ -555,6 +634,12 @@ describe("sc-app", () => {
       assert.equal(
         productData.owningActor.toBase58(),
         created_logistics.toBase58(),
+      );
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(`Transfer Product Cost: ${metrics.totalCost} lamports`);
+      console.log(
+        `Transfer Product Compute Units Used: ${metrics.computeUnits}`,
       );
     });
 
@@ -580,7 +665,7 @@ describe("sc-app", () => {
         .rpc();
 
       // Dave transfers internal custody to Fred
-      await program.methods
+      const tx = await program.methods
         .transferProductWithinOrganization(fred.publicKey)
         .accounts({
           authority: dave.publicKey,
@@ -588,10 +673,21 @@ describe("sc-app", () => {
           scActor: created_logistics,
         })
         .signers([dave])
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
       const productData = await program.account.product.fetch(newProduct);
       assert.equal(productData.custodian.toBase58(), fredUser.toBase58());
+
+      const metrics = await getTxMetrics(tx, provider.connection);
+      console.log(
+        `Transfer Custody Within Logistics Organization Cost: ${metrics.totalCost} lamports`,
+      );
+      console.log(
+        `Transfer Custody Within Logistics Organization Compute Units Used: ${metrics.computeUnits}`,
+      );
     });
 
     it("Transfer Product: Logistics -> Retailer (Delivers and Payouts)", async () => {
@@ -600,7 +696,7 @@ describe("sc-app", () => {
       );
 
       // Dave (Logistics authority) delivers it to Eve (Retailer)
-      await program.methods
+      const tx = await program.methods
         .transferProduct()
         .accounts({
           authority: dave.publicKey,
@@ -611,9 +707,11 @@ describe("sc-app", () => {
           retailerWallet: retailerVaultPda, // Receives the rent exemption from the closed contract
         })
         .signers([dave])
-        .rpc();
+        .rpc({
+          commitment: "confirmed",
+          skipPreflight: true,
+        });
 
-      // 1. Verify Product State
       const productData = await program.account.product.fetch(newProduct);
       assert.deepEqual(productData.state, { delivered: {} });
       assert.equal(
@@ -621,15 +719,20 @@ describe("sc-app", () => {
         createdRetailerPda.toBase58(),
       );
 
-      // 2. Verify Contract is Closed (fetching it should throw an error)
       try {
         await program.account.escrowContract.fetch(contractPda);
         assert.fail("Contract account should have been closed");
-      } catch (e) {
+      } catch (e: any) {
         assert.include(e.message, "Account does not exist or has no data");
+        const metrics = await getTxMetrics(tx, provider.connection);
+        console.log(
+          `Transfer Product to Retailer Cost: ${metrics.totalCost} lamports`,
+        );
+        console.log(
+          `Transfer Product to Retailer Compute Units Used: ${metrics.computeUnits}`,
+        );
       }
 
-      // 3. Verify Logistics Vault got Paid
       const finalLogisticsVaultBalance = await provider.connection.getBalance(
         logisticsVaultPda,
       );
@@ -641,3 +744,46 @@ describe("sc-app", () => {
     });
   });
 });
+
+async function getTxMetrics(
+  signature: string,
+  connection: anchor.web3.Connection,
+  retries = 5,
+) {
+  for (let i = 0; i < retries; i++) {
+    const tx = await connection.getTransaction(signature, {
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0,
+    });
+
+    if (tx && tx.meta) {
+      // The network fee is always explicit in tx.meta
+      const fee = tx.meta.fee || 0;
+
+      // To find the Rent Paid, we sum the balance INCREASES of all accounts
+      // (The new PDAs receiving the rent-exemption deposits)
+      let rentPaid = 0;
+      for (let j = 0; j < tx.meta.preBalances.length; j++) {
+        const balanceChange = tx.meta.postBalances[j] - tx.meta.preBalances[j];
+        // If an account gained lamports, it's either receiving rent or a transfer.
+        // In the context of creating state, it's rent.
+        if (balanceChange > 0) {
+          rentPaid += balanceChange;
+        }
+      }
+
+      return {
+        fee: fee,
+        computeUnits: tx.meta.computeUnitsConsumed,
+        rentPaid: rentPaid,
+        totalCost: fee + rentPaid, // Accurately reflects what it costs to run this action
+        timestamp: tx.blockTime,
+      };
+    }
+
+    // Wait 500ms before retrying
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
+  return { fee: 0, computeUnits: 0, timestamp: 0 };
+}
